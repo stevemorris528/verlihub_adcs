@@ -345,9 +345,9 @@ string cADCProto::UserType(const string &nick)
 {
 	int type = 0;
 
-	if (mS->mRobotList.ContainsNick(nick))
+	if (mS->mRobotList.ContainsNick(nick) && (nick != mS->mC.opchat_name))
 		type |= 1; // note: bot
-	else if (mS->mOpList.ContainsNick(nick))
+	else if (mS->mOpList.ContainsNick(nick) || (nick == mS->mC.opchat_name)) // note: opchat is shown as operator, not bot, so adc clients open its messages in a pm window like nmdc clients do
 		type |= 4; // note: operator icon in client
 
 	if (!type) {
@@ -1237,7 +1237,8 @@ void cADCProto::Translate(sUser &user, const string &msg)
 				end = list.size();
 
 			const string nick(list.substr(start, end - start));
-			const string sid((nick.size() && !(ops && mS->mRobotList.ContainsNick(nick))) ? SIDOfNick(nick, true) : ""); // note: bots stay bots
+			const bool opchat = (nick == mS->mC.opchat_name); // note: opchat stays operator, see UserType
+			const string sid((nick.size() && (ops ? (!mS->mRobotList.ContainsNick(nick) || opchat) : !opchat)) ? SIDOfNick(nick, true) : ""); // note: bots stay bots
 
 			if (sid.size())
 				Send(conn, "BINF " + sid + " CT" + (ops ? "4" : "1"));
