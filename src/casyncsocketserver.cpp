@@ -708,7 +708,7 @@ int cAsyncSocketServer::ParseInput(cAsyncConn *conn)
 		}
 
 		if (conn->LineStatus() == AC_LS_NO_LINE) // create new line if necessary
-			conn->SetLineToRead(FactoryString(conn), '|', mMaxLineLength);
+			conn->SetLineToRead(FactoryString(conn), conn->mLineSep, mMaxLineLength);
 
 		just_read += conn->ReadLineLocal(); // read data into it from the buffer
 

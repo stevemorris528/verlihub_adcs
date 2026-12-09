@@ -246,7 +246,17 @@ string(STRIP "${CMAKE_CXX_FLAGS}" CMAKE_CXX_FLAGS)
 # ----------------------------------------------------------------------------------------------------
 # includes
 
-SET(VERLIHUB_LIBS "")
+find_path(GCRYPT_INCLUDE_DIR gcrypt.h) # note: tiger hash for adc login
+find_library(GCRYPT_LIBRARIES gcrypt)
+
+if(NOT GCRYPT_INCLUDE_DIR OR NOT GCRYPT_LIBRARIES)
+	message(FATAL_ERROR "[ !! ] Libgcrypt not found, it is needed for ADC, on Ubuntu install it with: sudo apt install libgcrypt20-dev")
+endif()
+
+message(STATUS "[ OK ] Found Libgcrypt for ADC: ${GCRYPT_LIBRARIES}")
+INCLUDE_DIRECTORIES(${GCRYPT_INCLUDE_DIR})
+
+SET(VERLIHUB_LIBS "${GCRYPT_LIBRARIES}")
 
 if(OPENSSL_LIBRARIES)
 	set(VERLIHUB_LIBS "${VERLIHUB_LIBS} ${OPENSSL_LIBRARIES}")

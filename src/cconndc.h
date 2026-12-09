@@ -196,6 +196,12 @@ namespace nVerliHub {
 				 */
 				cDCConnFactory(cServerDC *server);
 
+				// factory of adc connections, they use given protocol and new line as message end
+				cDCConnFactory(cServerDC *server, nProtocol::cProtocol *protocol, bool adc);
+
+				// connections are for adc port
+				bool mADC = false;
+
 				/**
 				 * Class destructor.
 				 */
@@ -351,6 +357,9 @@ namespace nVerliHub {
 				// same as Send, but data is not changed, for kept lists of users that are sent without copy, no defaults, so every caller states pipe and flush
 				int SendList(const string &data, bool AddPipe, bool Flush);
 
+				// adc line as it is, without translation, new line is added when AddEnd is set
+				int SendRaw(const string &line, bool Flush, bool AddEnd = true);
+
 				/**
 				* Return a pointer to cServerDC instance.
 				* @return The pointer to cServerDC instance.
@@ -443,6 +452,7 @@ namespace nVerliHub {
 				int mGeoZone;
 				unsigned long mZoneWaitSent = 0; // note: bytes sent before zone was set, they are added to zone when it is known
 				bool mNewConnCalled = false; // note: plugins got OnNewConn, only then they get OnCloseConn, connection can be closed before, for example connection of external tls proxy without $MyIP
+				bool mADC = false; // note: connection on adc port, handled by cADCProto, not in nmdc user list
 
 				/// Reason of why connection was closed.
 				int mCloseReason;

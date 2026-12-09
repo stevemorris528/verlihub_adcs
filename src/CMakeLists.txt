@@ -35,6 +35,7 @@ SET(VERLIHUB_HDRS
 	cconnchoose.h
 	cconnepoll.h
 	cconndc.h
+	cadcproto.h
 	cconnpoll.h
 	cconnselect.h
 	cconntypes.h
@@ -125,6 +126,7 @@ SET(VERLIHUB_SRCS
 	cconnchoose.cpp
 	cconnepoll.cpp
 	cconndc.cpp
+	cadcproto.cpp
 	cconnpoll.cpp
 	cconnselect.cpp
 	cconntypes.cpp

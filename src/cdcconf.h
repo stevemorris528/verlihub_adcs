@@ -143,6 +143,7 @@ public:
 	bool report_dns_lookup;
 	bool report_user_country;
 	bool tls_only_mode;
+	unsigned int adc_listen_port; // note: 0 = adc port is off
 	string not_tls_redirect;
 	string hub_version_special;
 	string hub_name;

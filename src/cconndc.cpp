@@ -24,6 +24,7 @@
 #include "cbanlist.h"
 #include "cserverdc.h"
 #include "ccustomredirects.h"
+#include "cadcproto.h"
 #include "i18n.h"
 
 namespace nVerliHub {
@@ -116,13 +117,32 @@ void cConnDC::OnSent(size_t len)
 	mZoneWaitSent = 0;
 }
 
+int cConnDC::SendRaw(const string &line, bool Flush, bool AddEnd)
+{
+	if (!mWritable)
+		return 0;
+
+	if (AddEnd && Log(5))
+		LogStream() << "OUT ADC [" << (line.size() + 1) << "]: " << line.substr(0, 100) << endl;
+
+	int ret = Write(line, Flush, AddEnd); // note: AddEnd adds new line of adc connection
+
+	if ((Server()->mTime.Sec() - mTimeLastAttempt.Sec()) >= 2) // delay 2 seconds
+		mTimeLastAttempt = Server()->mTime;
+
+	return ret;
+}
+
 int cConnDC::Send(string &data, bool AddPipe, bool Flush)
 {
 	if (!mWritable)
 		return 0;
 
+	if (mADC && Server()->mADCProto) // note: hub speaks nmdc, adc user gets it translated
+		return Server()->mADCProto->FromHub(this, data, Flush);
+
 	if (AddPipe)
-		data.append(1, '|');
+		data.append(1, mLineSep);
 
 	size_t len = data.size();
 
@@ -149,6 +169,9 @@ int cConnDC::SendList(const string &data, bool AddPipe, bool Flush)
 {
 	if (!mWritable)
 		return 0;
+
+	if (mADC && Server()->mADCProto)
+		return Server()->mADCProto->FromHub(this, data, Flush);
 
 	const size_t len = (data.size() + (AddPipe ? 1 : 0)); // note: pipe is added by write, after data
 
@@ -232,7 +255,11 @@ int cConnDC::OnTimer(const cTime &now)
 			if (Log(2))
 				LogStream() << "Operation timeout (" << tTimeOut(i) << ')' << endl;
 
-			Server()->ConnCloseMsg(this, os.str(), 6000, eCR_TIMEOUT);
+			if (mADC && Server()->mADCProto) // note: adc client gets status message instead of nmdc chat
+				Server()->mADCProto->Fail(this, 20, os.str(), eCR_TIMEOUT);
+			else
+				Server()->ConnCloseMsg(this, os.str(), 6000, eCR_TIMEOUT);
+
 			break;
 		}
 	}
@@ -243,7 +270,10 @@ int cConnDC::OnTimer(const cTime &now)
 		if (Log(2))
 			LogStream() << "Any action timeout" << endl;
 
-		Server()->ConnCloseMsg(this, os.str(), 6000, eCR_TO_ANYACTION);
+		if (mADC && Server()->mADCProto)
+			Server()->mADCProto->Fail(this, 0, os.str(), eCR_TO_ANYACTION);
+		else
+			Server()->ConnCloseMsg(this, os.str(), 6000, eCR_TO_ANYACTION);
 	}
 
 	if (mpUser && mpUser->mInList && mpUser->mPendingMyINFO.size() && Server()->MinDelay(mpUser->mT.info, Server()->mC.int_myinfo)) { // note: myinfo that came too soon after last one, newest one is sent now
@@ -316,6 +346,13 @@ void cConnDC::OnFlushDone()
 
 int cConnDC::OnCloseNice()
 {
+	if (mADC) { // note: adc client gets status or quit with reason and redirect
+		if (Server()->mADCProto)
+			Server()->mADCProto->OnHubClose(this, mCloseReason, mCloseRedirect);
+
+		return 0;
+	}
+
 	string omsg;
 
 	if (this->mCloseRedirect.size()) {
@@ -660,8 +697,20 @@ cAsyncConn *cDCConnFactory::CreateConn(tSocket sd)
 
 	conn->mxMyFactory = this;
 	conn->mxProtocol = mProtocol;
+
+	if (mADC) {
+		conn->mADC = true;
+		conn->mLineSep = '\n';
+	}
+
 	return (cAsyncConn*)conn;
 }
+
+cDCConnFactory::cDCConnFactory(cServerDC *server, nProtocol::cProtocol *protocol, bool adc):
+	cConnFactory(protocol),
+	mADC(adc),
+	mServer(server)
+{}
 
 void cDCConnFactory::DeleteConn(cAsyncConn * &connection)
 {
@@ -692,6 +741,9 @@ void cDCConnFactory::DeleteConn(cAsyncConn * &connection)
 			delete conn->mpUser;
 			conn->mpUser = NULL;
 		}
+
+		if (conn->mADC && mServer->mADCProto) // note: after user was removed, so $Quit to adc users still found its sid
+			mServer->mADCProto->OnClose(conn);
 	}
 
 	cConnFactory::DeleteConn(connection);

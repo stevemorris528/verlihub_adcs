@@ -943,6 +943,9 @@ tSocket cAsyncConn::AcceptSock(const unsigned int sleep, const unsigned int trie
 
 cConnFactory* cAsyncConn::GetAcceptingFactory()
 {
+	if (mxAcceptFactory) // note: own factory of extra listening port, for example adc
+		return mxAcceptFactory;
+
 	if (mxServer && mxServer->mFactory)
 		return mxServer->mFactory;
 
@@ -1027,7 +1030,7 @@ int cAsyncConn::Write(const string &data, bool flush, bool pipe) // note: data c
 		mBufFlush.append(data.data(), data.size());
 
 		if (pipe)
-			mBufFlush.append(1, '|');
+			mBufFlush.append(1, mLineSep);
 
 		flush_size += data_size;
 	}

@@ -58,6 +58,7 @@
 #include <mutex>
 #include "czlib.h"
 #include "cconndc.h"
+#include "cadcproto.h"
 
 #define USER_ZONES 6
 
@@ -227,7 +228,12 @@ class cServerDC : public cAsyncSocketServer
 	friend class nTables::cRegList;
 	friend class nTables::cDCBanList;
 	friend class nVerliHub::cUser;
+	friend class nProtocol::cADCProto;
 	public:
+		// adc and adcs users on adc_listen_port, null when not created
+		nProtocol::cADCProto *mADCProto = nullptr;
+		nSocket::cDCConnFactory *mADCFactory = nullptr;
+
 		// Path to Verlihub config folder
 		string mConfigBaseDir;
 		// Database configuration

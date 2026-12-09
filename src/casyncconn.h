@@ -556,6 +556,12 @@ namespace nVerliHub {
 				/// Pointer to an instance of the protocol handler.
 				nProtocol::cProtocol * mxProtocol;
 
+				// end of protocol message, '|' for nmdc and new line for adc
+				char mLineSep = '|';
+
+				// factory of connections accepted by this listening connection, server factory when not set
+				cConnFactory *mxAcceptFactory = nullptr;
+
 				/// Pointer to an instance of the message parser.
 				nProtocol::cMessageParser *mpMsgParser;
 

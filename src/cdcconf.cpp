@@ -70,6 +70,7 @@ void cDCConf::AddVars()
 	Add("tls_enable", mS.mTLSEnable, true); // note: only when built with tls support
 	Add("tls_listen_ip", mS.mTLSAddr, ""); // note: address of external tls proxy, empty when not used
 	Add("tls_only_mode", tls_only_mode, false);
+	Add("adc_listen_port", adc_listen_port, 0); // note: adc and adcs users, own port, hub restart needed after change
 	Add("not_tls_redirect", not_tls_redirect, "");
 	Add("tls_detect_wait", mS.mTLSWait, 500);
 	Add("tls_cert_file", mS.mTLSCert, "hub.crt");

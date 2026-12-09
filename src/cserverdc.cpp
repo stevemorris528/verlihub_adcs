@@ -321,6 +321,8 @@ cServerDC::cServerDC(string CfgBase, const string &ExecPath):
 	mTotalSharePeak = 0;
 
 	mFactory = new cDCConnFactory(this);
+	mADCProto = new cADCProto(this);
+	mADCFactory = new cDCConnFactory(this, mADCProto, true);
 
 	memset(mProtoCount, 0, sizeof(mProtoCount));
 	memset(mProtoTotal, 0, sizeof(mProtoTotal));
@@ -406,6 +408,16 @@ cServerDC::~cServerDC()
 		mFactory = NULL;
 	}
 
+	if (mADCFactory) {
+		delete mADCFactory;
+		mADCFactory = NULL;
+	}
+
+	if (mADCProto) {
+		delete mADCProto;
+		mADCProto = NULL;
+	}
+
 	if (mConnTypes) {
 		delete mConnTypes;
 		mConnTypes = NULL;
@@ -478,6 +490,18 @@ bool cServerDC::StartListening(int OverrideDefaultPort)
 					return false;
 			}
 		}
+	}
+
+	if (mC.adc_listen_port && (mC.adc_listen_port <= 65535)) { // adc and adcs port, tls is detected same way as on nmdc ports
+		cAsyncConn *adc_sock = new cAsyncConn(0, this, eCT_LISTEN);
+		adc_sock->mxAcceptFactory = mADCFactory;
+
+		if (!ListenWithConn(adc_sock, mC.adc_listen_port)) {
+			delete adc_sock;
+			return false;
+		}
+
+		vhLog(0) << "ADC users are accepted on port " << mC.adc_listen_port << (HasTLS() ? ", ADCS with TLS" : "") << endl;
 	}
 
 	mIP6Port = (OverrideDefaultPort ? OverrideDefaultPort : mPort);
@@ -1485,6 +1509,9 @@ int cServerDC::OnNewConn(cAsyncConn *nc)
 
 	if (!conn)
 		return -1;
+
+	if (conn->mADC) // note: adc client starts with HSUP, hub sends nothing before
+		return (mADCProto ? mADCProto->OnNewConn(conn) : -1);
 
 	if (mC.tls_only_mode && (conn->mTLSVer == "0.0")) { // tls only mode, note: plain connection reported by external proxy or found by native detection
 		if (conn->Log(3))
