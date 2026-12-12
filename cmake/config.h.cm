@@ -23,6 +23,7 @@
 
 /* package name */
 #define HUB_VERSION_NAME "Verlihub"
+#define HUB_SOFTWARE_NAME "ADCS Verlihub" // note: name the hub announces to clients, adcs only build
 #define PLUGMAN_NAME "Plugman"
 
 /* version number of package */

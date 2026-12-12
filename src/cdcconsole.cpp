@@ -774,7 +774,7 @@ int cDCConsole::CmdRInfo(istringstream &cmd_line, cConnDC *conn)
 
 	ostringstream os;
 
-	os << autosprintf(_("Software: %s %s"), HUB_VERSION_NAME, HUB_VERSION_VERS) << "\r\n\r\n";
+	os << autosprintf(_("Software: %s %s"), HUB_SOFTWARE_NAME, HUB_VERSION_VERS) << "\r\n\r\n";
 	os << " [*] " << _("Authors") << ":\r\n\r\n";
 	os << "\tVerliba, Daniel Muller, dan at verliba dot cz\r\n";
 	os << "\tRoLex, Aleksandr Zenkov, webmaster at feardc dot net\r\n";

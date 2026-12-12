@@ -360,34 +360,16 @@ string cADCProto::UserType(const string &nick)
 	return (type ? StringFrom(type) : "");
 }
 
-string cADCProto::MarkDesc(const string &desc, const string &mark)
-{
-	if ((desc == mark) || (desc.compare(0, mark.size() + 1, mark + ' ') == 0)) // note: already marked
-		return desc;
-
-	return (desc.empty() ? mark : (mark + ' ' + desc));
-}
-
-string cADCProto::BuildInf(const sUser &user, bool mark)
+string cADCProto::BuildInf(const sUser &user)
 {
 	string res("BINF ");
 	res.append(user.mSID);
-	bool desc = false;
 
 	for (const auto &it: user.mInf) {
 		res.append(1, ' ');
 		res.append(it.first);
-
-		if (mark && (it.first == "DE")) {
-			res.append(Escape(MarkDesc(Unescape(it.second), "[ADCS]")));
-			desc = true;
-		} else {
-			res.append(it.second);
-		}
+		res.append(it.second);
 	}
-
-	if (mark && !desc) // note: user without description
-		res.append(" DE" + Escape("[ADCS]"));
 
 	const string type(UserType(user.mNick));
 
@@ -444,7 +426,7 @@ string cADCProto::BuildMyINFO(const sUser &user)
 	string res("$MyINFO $ALL ");
 	res.append(user.mNick);
 	res.append(1, ' ');
-	res.append(NmdcEscape(MarkDesc(field("DE"), "[ADCS]") + tag));
+	res.append(NmdcEscape(field("DE") + tag));
 	res.append("$ $");
 	res.append(speed);
 	res.append(1, '\x1');
@@ -630,7 +612,7 @@ int cADCProto::OnNewConn(cConnDC *conn)
 	if (!conn)
 		return -1;
 
-	if (mS->mC.tls_only_mode && (conn->mTLSVer == "0.0")) {
+	if (conn->mTLSVer.empty() || (conn->mTLSVer == "0.0")) { // note: adcs only build, plain adc is always refused, tls_only_mode is not needed
 		Fail(conn, 40, _("This hub supports only TLS-encrypted connections."), eCR_NOREDIR);
 		return 0; // note: connection closes by itself
 	}
@@ -784,7 +766,7 @@ int cADCProto::OnSup(sUser &user, const vector<string> &tok)
 	Send(user.mConn, "ISID " + user.mSID);
 
 	string inf("IINF CT32 VE");
-	inf.append(Escape(string(HUB_VERSION_NAME) + ' ' + HUB_VERSION_VERS));
+	inf.append(Escape(string(HUB_SOFTWARE_NAME) + ' ' + HUB_VERSION_VERS));
 	inf.append(" NI");
 	inf.append(Escape(mS->mC.hub_name));
 
@@ -1098,18 +1080,7 @@ int cADCProto::OnInfUpdate(sUser &user, const vector<string> &tok)
 	if (!changed)
 		return 0;
 
-	string others(out); // note: other users see description with [ADCS], user itself gets own description as sent
-
-	const size_t pos = others.find(" DE"); // note: values are escaped, so space only comes before field code
-
-	if (pos != others.npos) { // note: empty value means description removed, others see only [ADCS]
-		const size_t end = others.find(' ', pos + 3);
-		const string val(others.substr(pos + 3, ((end != others.npos) ? end : others.size()) - pos - 3));
-		others.replace(pos + 3, val.size(), Escape(MarkDesc(Unescape(val), "[ADCS]")));
-	}
-
-	Send(user.mConn, out);
-	SendToADC(others, user.mConn); // note: adc users get change at once, nmdc users get $MyINFO from hub with its delay and checks
+	SendToADC(out); // note: adc users get change at once, nmdc users get $MyINFO from hub with its delay and checks
 	Feed(user.mConn, BuildMyINFO(user));
 	return 0;
 }
@@ -1361,7 +1332,7 @@ void cADCProto::TranslateMyINFO(sUser &user, const string &msg)
 	sUser *adc = UserOfNick(nick);
 
 	if (adc) { // note: other adc user, send its full adc info
-		Send(user.mConn, BuildInf(*adc, true));
+		Send(user.mConn, BuildInf(*adc));
 		return;
 	}
 
@@ -1424,11 +1395,6 @@ void cADCProto::TranslateMyINFO(sUser &user, const string &msg)
 
 		inf.append(" VE" + Escape(client + (version.size() ? (" " + version) : "")));
 	}
-
-	cUser *nmdc = mS->mUserList.GetUserByNick(nick); // note: real nmdc user gets [NMDCS], bots stay as they are
-
-	if (nmdc && nmdc->mxConn && !nmdc->mxConn->mADC)
-		desc = MarkDesc(desc, "[NMDCS]");
 
 	if (desc.size())
 		inf.append(" DE" + Escape(desc));

@@ -474,35 +474,33 @@ cServerDC::~cServerDC()
 
 bool cServerDC::StartListening(int OverrideDefaultPort)
 {
-	if (!cAsyncSocketServer::StartListening(OverrideDefaultPort)) // default port
+	// note: adcs only build, no nmdc ports are opened, listen_port and extra_listen_ports are not used, users join only on adc_listen_port with tls
+	if (!mC.adc_listen_port || (mC.adc_listen_port > 65535)) {
+		vhErr(0) << "This is an ADCS only hub, set adc_listen_port to the port users connect to" << endl;
 		return false;
-
-	if (mExtra.size()) {
-		istringstream is(mExtra);
-		int i = 1;
-
-		while (i) {
-			i = 0;
-			is >> i;
-
-			if ((i >= 1) && (i <= 65535)) {
-				if (!cAsyncSocketServer::Listen(i/*, false*/))
-					return false;
-			}
-		}
 	}
 
-	if (mC.adc_listen_port && (mC.adc_listen_port <= 65535)) { // adc and adcs port, tls is detected same way as on nmdc ports
-		cAsyncConn *adc_sock = new cAsyncConn(0, this, eCT_LISTEN);
-		adc_sock->mxAcceptFactory = mADCFactory;
+	if (OverrideDefaultPort && !mPort)
+		mPort = OverrideDefaultPort;
 
-		if (!ListenWithConn(adc_sock, mC.adc_listen_port)) {
-			delete adc_sock;
-			return false;
-		}
+#ifdef USE_TLS
+	CheckTLS(true); // note: loads certificate, same as base StartListening does
+#endif
 
-		vhLog(0) << "ADC users are accepted on port " << mC.adc_listen_port << (HasTLS() ? ", ADCS with TLS" : "") << endl;
+	if (!HasTLS()) {
+		vhErr(0) << "This is an ADCS only hub, TLS must work, check the TLS certificate and key" << endl;
+		return false;
 	}
+
+	cAsyncConn *adc_sock = new cAsyncConn(0, this, eCT_LISTEN); // note: adcs port, tls is detected same way as on nmdc ports
+	adc_sock->mxAcceptFactory = mADCFactory;
+
+	if (!ListenWithConn(adc_sock, mC.adc_listen_port)) {
+		delete adc_sock;
+		return false;
+	}
+
+	vhLog(0) << "ADCS users are accepted on port " << mC.adc_listen_port << ", TLS only, no NMDC ports" << endl;
 
 	mIP6Port = (OverrideDefaultPort ? OverrideDefaultPort : mPort);
 
@@ -3765,7 +3763,7 @@ void cServerDC::SendHeaders(cConnDC *conn, unsigned int where)
 		runtime -= mStartTime;
 
 		if (mC.extended_welcome_message) {
-			os << '<' << mC.hub_security << "> " << autosprintf(_("Software: %s %s"), HUB_VERSION_NAME, HUB_VERSION_VERS) << '|';
+			os << '<' << mC.hub_security << "> " << autosprintf(_("Software: %s %s"), HUB_SOFTWARE_NAME, HUB_VERSION_VERS) << '|';
 			os << '<' << mC.hub_security << "> " << autosprintf(_("Uptime: %s"), runtime.AsPeriod().AsString().c_str()) << '|';
 			os << '<' << mC.hub_security << "> " << autosprintf(_("Users: %d"), mUserCountTot) << '|';
 			os << '<' << mC.hub_security << "> " << autosprintf(_("Share: %s"), convertByte(mTotalShare).c_str()) << '|';
@@ -3776,7 +3774,7 @@ void cServerDC::SendHeaders(cConnDC *conn, unsigned int where)
 
 		} else {
 			os << '<' << mC.hub_security << "> ";
-			os << autosprintf(_("Software: %s %s"), HUB_VERSION_NAME, HUB_VERSION_VERS) << " ][ ";
+			os << autosprintf(_("Software: %s %s"), HUB_SOFTWARE_NAME, HUB_VERSION_VERS) << " ][ ";
 			os << autosprintf(_("Uptime: %s"), runtime.AsPeriod().AsString().c_str()) << " ][ ";
 			os << autosprintf(_("Users: %d"), mUserCountTot) << " ][ ";
 			os << autosprintf(_("Share: %s"), convertByte(mTotalShare, false).c_str());
