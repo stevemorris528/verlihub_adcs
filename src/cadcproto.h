@@ -141,8 +141,9 @@ class cADCProto : public cProtocol
 		string NickOfSID(const string &sid);
 		sUser *UserOfNick(const string &nick);
 		string UserType(const string &nick);
-		string BuildInf(const sUser &user);
+		string BuildInf(const sUser &user, bool mark = false); // note: mark adds [ADCS] to description, for other users
 		string BuildMyINFO(const sUser &user);
+		static string MarkDesc(const string &desc, const string &mark); // note: marker before description, never twice
 		bool HasFeature(const sUser &user, const string &feat) const;
 		bool IsIP4(const string &addr) const;
 		bool Allowed(sUser &user, unsigned int right, int flood, const string &line);

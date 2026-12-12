@@ -1396,6 +1396,14 @@ int cDCProto::DC_MyINFO(cMessageDC *msg, cConnDC *conn)
 		myinfo_email = msg->ChunkString(eCH_MI_MAIL);
 
 	myinfo_speed[myinfo_speed.size() - 1] = conn->mpUser->mMyFlag; // get possibly modified status flags
+
+	if (!conn->mADC) { // note: user on nmdc port, others see [NMDCS] before description, adc users already have [ADCS] in their $MyINFO
+		const string mark("[NMDCS]");
+
+		if ((myinfo_desc != mark) && (myinfo_desc.compare(0, mark.size() + 1, mark + ' ') != 0)) // note: never twice
+			myinfo_desc = (myinfo_desc.empty() ? mark : (mark + ' ' + myinfo_desc));
+	}
+
 	Create_MyINFO(myinfo, nick, myinfo_desc + myinfo_tag, myinfo_speed, myinfo_email, myinfo_share); // generate fake myinfo
 
 	if (conn->mpUser->mInList) { // login or send to all
