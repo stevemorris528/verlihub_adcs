@@ -15,6 +15,7 @@ Verlihub is advanced NMDC+S protocol server for Linux and Windows operating syst
   * Hub messages in many languages
   * Extend functionality with Lua scripts, including HTTP requests
   * Generate statistics for your hub, requires Ledokol
+  * ADC pinger support (ADPING), hublist pingers get hub details
   * Plus much more
 
 # Windows

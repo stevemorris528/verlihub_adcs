@@ -29,6 +29,7 @@
 #include "cbanlist.h"
 #include "cmessagedc.h"
 #include "cuser.h"
+#include "cconntypes.h"
 #include "i18n.h"
 #include <gcrypt.h>
 #include <sstream>
@@ -345,15 +346,17 @@ string cADCProto::UserType(const string &nick)
 {
 	int type = 0;
 
-	if (mS->mRobotList.ContainsNick(nick) && (nick != mS->mC.opchat_name))
-		type |= 1; // note: bot
-	else if (mS->mOpList.ContainsNick(nick) || (nick == mS->mC.opchat_name)) // note: opchat is shown as operator, not bot, so adc clients open its messages in a pm window like nmdc clients do
+	if (mS->mOpList.ContainsNick(nick) || (nick == mS->mC.opchat_name)) // note: bots with operator class (hub bot, opchat, script bots of class oplist_class and up) are shown as operator, not bot, so they get the operator icon and adc clients open their messages in a pm window like nmdc clients do
 		type |= 4; // note: operator icon in client
+	else if (mS->mRobotList.ContainsNick(nick))
+		type |= 1; // note: bot
 
 	if (!type) {
 		cUser *user = mS->mUserList.GetUserByNick(nick);
 
-		if (user && (user->mClass >= eUC_REGUSER))
+		if (user && (user->mMyINFO.find("<Android-DC++") != user->mMyINFO.npos))
+			type |= 4; // note: android-dc++ app users get the operator icon only, display only, their class and rights don't change
+		else if (user && (user->mClass >= eUC_REGUSER))
 			type |= 2; // note: registered
 	}
 
@@ -735,13 +738,15 @@ int cADCProto::TreatMsg(cMessageParser *msg, cAsyncConn *aconn)
 
 int cADCProto::OnSup(sUser &user, const vector<string> &tok)
 {
-	bool base = false, tigr = false;
+	bool base = false, tigr = false, ping = false;
 
 	for (size_t pos = 1; pos < tok.size(); pos++) {
 		if ((tok[pos] == "ADBASE") || (tok[pos] == "ADBAS0"))
 			base = true;
 		else if (tok[pos] == "ADTIGR")
 			tigr = true;
+		else if (tok[pos] == "ADPING") // note: hublist pinger, adc-ext 3.4
+			ping = true;
 	}
 
 	if (!base) {
@@ -762,7 +767,7 @@ int cADCProto::OnSup(sUser &user, const vector<string> &tok)
 	}
 
 	mBySID[user.mSID] = user.mConn;
-	Send(user.mConn, "ISUP ADBASE ADTIGR");
+	Send(user.mConn, (ping ? "ISUP ADBASE ADTIGR ADPING" : "ISUP ADBASE ADTIGR"));
 	Send(user.mConn, "ISID " + user.mSID);
 
 	string inf("IINF CT32 VE");
@@ -773,6 +778,37 @@ int cADCProto::OnSup(sUser &user, const vector<string> &tok)
 	if (mS->mC.hub_desc.size()) {
 		inf.append(" DE");
 		inf.append(Escape(mS->mC.hub_desc));
+	}
+
+	if (ping) { // note: pinger gets hub details, same values as nmdc $HubINFO, then login goes on as for any user, pinger class accounts stay hidden as on nmdc
+		if (mS->mC.hub_host.size())
+			inf.append(" HH" + Escape(mS->mC.hub_host)); // note: adc url, for example adcs://host:port
+
+		if (mS->mC.hub_owner.size())
+			inf.append(" OW" + Escape(mS->mC.hub_owner));
+
+		inf.append(" UC" + StringFrom((unsigned __int64)mS->mUserCountTot));
+		inf.append(" SS" + StringFrom((unsigned __int64)mS->mTotalShare));
+		unsigned __int64 minshare = mS->mC.min_share;
+
+		if (mS->mC.min_share_use_hub > minshare)
+			minshare = mS->mC.min_share_use_hub;
+
+		if (minshare) // note: setting is in mb, ping field in bytes
+			inf.append(" MS" + StringFrom((unsigned __int64)(1024 * 1024) * minshare));
+
+		cConnType *type = mS->mConnTypes->FindConnType("default");
+
+		if (type && (type->mTagMinSlots > 0))
+			inf.append(" ML" + StringFrom((unsigned __int64)type->mTagMinSlots));
+
+		const unsigned __int64 maxusers = (((unsigned __int64)mS->mC.max_users[0] < (unsigned __int64)mS->mC.max_users_total) ? (unsigned __int64)mS->mC.max_users[0] : (unsigned __int64)mS->mC.max_users_total); // note: main zone first, as in $HubINFO
+
+		if (maxusers)
+			inf.append(" MC" + StringFrom(maxusers));
+
+		if (mS->mTime.Sec() > mS->mStartTime.Sec())
+			inf.append(" UP" + StringFrom((unsigned __int64)(mS->mTime.Sec() - mS->mStartTime.Sec())));
 	}
 
 	Send(user.mConn, inf);
@@ -1237,8 +1273,8 @@ void cADCProto::Translate(sUser &user, const string &msg)
 				end = list.size();
 
 			const string nick(list.substr(start, end - start));
-			const bool opchat = (nick == mS->mC.opchat_name); // note: opchat stays operator, see UserType
-			const string sid((nick.size() && (ops ? (!mS->mRobotList.ContainsNick(nick) || opchat) : !opchat)) ? SIDOfNick(nick, true) : ""); // note: bots stay bots
+			const bool op = (mS->mOpList.ContainsNick(nick) || (nick == mS->mC.opchat_name)); // note: bots with operator class stay operator, see UserType
+			const string sid((nick.size() && (ops || !op)) ? SIDOfNick(nick, true) : ""); // note: other bots stay bots
 
 			if (sid.size())
 				Send(conn, "BINF " + sid + " CT" + (ops ? "4" : "1"));
