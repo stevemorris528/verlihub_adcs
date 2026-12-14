@@ -754,7 +754,7 @@ int cADCProto::OnSup(sUser &user, const vector<string> &tok)
 		return -1;
 	}
 
-	if (!tigr) {
+	if (!tigr && !ping) { // note: pingers often don't announce tigr, they only read hub info
 		Fail(user.mConn, 47, _("TIGR support is required"), eCR_LOGIN_ERR, "FCTIGR");
 		return -1;
 	}
@@ -770,8 +770,10 @@ int cADCProto::OnSup(sUser &user, const vector<string> &tok)
 	Send(user.mConn, (ping ? "ISUP ADBASE ADTIGR ADPING" : "ISUP ADBASE ADTIGR"));
 	Send(user.mConn, "ISID " + user.mSID);
 
-	string inf("IINF CT32 VE");
-	inf.append(Escape(string(HUB_SOFTWARE_NAME) + ' ' + HUB_VERSION_VERS));
+	string inf("IINF CT32 AP"); // note: software name in ap and version in ve, as adc clients and pingers expect
+	inf.append(Escape(HUB_SOFTWARE_NAME));
+	inf.append(" VE");
+	inf.append(Escape(HUB_VERSION_VERS));
 	inf.append(" NI");
 	inf.append(Escape(mS->mC.hub_name));
 
