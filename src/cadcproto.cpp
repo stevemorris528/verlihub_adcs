@@ -1279,7 +1279,7 @@ void cADCProto::Translate(sUser &user, const string &msg)
 			const bool op = (mS->mOpList.ContainsNick(nick) || (nick == mS->mC.opchat_name)); // note: bots with operator class stay operator, see UserType
 			const string sid((nick.size() && (ops || !op)) ? SIDOfNick(nick, true) : ""); // note: other bots stay bots
 
-			if (sid.size())
+			if (sid.size() && (normal || (nick != user.mNick))) // note: own info must come last and complete at login, it already has ct
 				Send(conn, "BINF " + sid + " CT" + (ops ? "4" : "1"));
 
 			start = end + 2;
