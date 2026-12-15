@@ -754,11 +754,7 @@ int cADCProto::OnSup(sUser &user, const vector<string> &tok)
 		return -1;
 	}
 
-	if (!tigr && !ping) { // note: pingers often don't announce tigr, they only read hub info
-		Fail(user.mConn, 47, _("TIGR support is required"), eCR_LOGIN_ERR, "FCTIGR");
-		return -1;
-	}
-
+	user.mNoTigr = (!tigr && !ping); // note: some pingers only announce base, they get hub info, tigr is required first at login
 	user.mSID = NewSID();
 
 	if (user.mSID.empty()) {
@@ -821,6 +817,11 @@ int cADCProto::OnSup(sUser &user, const vector<string> &tok)
 int cADCProto::OnLoginInf(sUser &user, const vector<string> &tok)
 {
 	cConnDC *conn = user.mConn;
+
+	if (user.mNoTigr) {
+		Fail(conn, 47, _("TIGR support is required"), eCR_LOGIN_ERR, "FCTIGR");
+		return -1;
+	}
 
 	if ((tok.size() < 2) || (tok[1] != user.mSID)) {
 		Fail(conn, 40, _("Invalid SID"), eCR_LOGIN_ERR);

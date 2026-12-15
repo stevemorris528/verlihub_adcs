@@ -116,6 +116,7 @@ class cADCProto : public cProtocol
 			map<string, string> mInf; // note: field code and escaped value, without CT
 			string mLastMsg; // note: last hub message, used as reason when hub closes connection
 			bool mFailed = false; // note: fatal status was sent
+			bool mNoTigr = false; // note: client did not announce tigr, it can read hub info but not log in
 		};
 
 		int OnSup(sUser &user, const vector<string> &tok);
