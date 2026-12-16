@@ -778,7 +778,7 @@ int cADCProto::OnSup(sUser &user, const vector<string> &tok)
 		inf.append(Escape(mS->mC.hub_desc));
 	}
 
-	if (ping) { // note: pinger gets hub details, same values as nmdc $HubINFO, then login goes on as for any user, pinger class accounts stay hidden as on nmdc
+	{ // note: hub details, same values as nmdc $HubINFO, sent to everyone because some pingers don't announce ping, then login goes on as for any user, pinger class accounts stay hidden as on nmdc
 		if (mS->mC.hub_host.size())
 			inf.append(" HH" + Escape(mS->mC.hub_host)); // note: adc url, for example adcs://host:port
 
