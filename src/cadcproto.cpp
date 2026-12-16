@@ -195,6 +195,89 @@ string cADCProto::NmdcUnescape(const string &str)
 	return res;
 }
 
+string cADCProto::UserCommand(const string &data) // type context title$command, as in nmdc: 1 5 Kick\With reason$<%[mynick]> !kick %[nick] %[line:Reason]&#124;
+{
+	static const char *params[][2] = {
+		{"%[nick]", "%[userNI]"},
+		{"%[mynick]", "%[myNI]"},
+		{"%[ip]", "%[userI4]"}
+	};
+
+	istringstream is(data);
+	unsigned int type = 0, context = 0;
+
+	if (!(is >> type >> context) || (type > 2)) // note: 255 removes all commands, adc can only remove by name
+		return "";
+
+	context &= 15; // note: hub, user, search and file list, same bits in both protocols
+
+	if (!context)
+		return "";
+
+	string rest;
+	getline(is, rest);
+
+	if (type == 0) // separator
+		return "ICMD - CT" + StringFrom((unsigned __int64)context) + " SP1";
+
+	const size_t pos = rest.find('$');
+
+	if (pos == rest.npos)
+		return "";
+
+	string title, text(NmdcUnescape(rest.substr(pos + 1))), out;
+
+	for (const char c: NmdcUnescape(rest.substr(0, pos))) { // note: sub menus are separated by slash in adc
+		if (c == '\\')
+			title.append(1, '/');
+		else if (c == '/')
+			title.append("//");
+		else if ((c != ' ') || title.size())
+			title.append(1, c);
+	}
+
+	while (title.size() && (title[title.size() - 1] == ' '))
+		title.erase(title.size() - 1);
+
+	if (title.empty())
+		return "";
+
+	static const string chat("<%[mynick]> ");
+	size_t start = 0;
+
+	while (start < text.size()) {
+		size_t end = text.find('|', start);
+
+		if (end == text.npos)
+			end = text.size();
+
+		string line(text.substr(start, end - start));
+		start = end + 1;
+
+		if (line.empty())
+			continue;
+
+		if (line.compare(0, chat.size(), chat) != 0) // note: only main chat commands are known
+			return "";
+
+		line.erase(0, chat.size());
+
+		for (const auto &par: params) {
+			const string from(par[0]), to(par[1]);
+
+			for (size_t at = line.find(from); at != line.npos; at = line.find(from, at + to.size()))
+				line.replace(at, from.size(), to);
+		}
+
+		out.append("BMSG %[mySID] " + Escape(line) + '\n');
+	}
+
+	if (out.empty())
+		return "";
+
+	return "ICMD " + Escape(title) + " CT" + StringFrom((unsigned __int64)context) + " TT" + Escape(out) + ((type == 2) ? " CO1" : "");
+}
+
 string cADCProto::Base32Encode(const string &data)
 {
 	static const char abc[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"; // note: base32 without padding
@@ -739,6 +822,7 @@ int cADCProto::TreatMsg(cMessageParser *msg, cAsyncConn *aconn)
 int cADCProto::OnSup(sUser &user, const vector<string> &tok)
 {
 	bool base = false, tigr = false, ping = false;
+	user.mUserCmd = false;
 
 	for (size_t pos = 1; pos < tok.size(); pos++) {
 		if ((tok[pos] == "ADBASE") || (tok[pos] == "ADBAS0"))
@@ -747,6 +831,8 @@ int cADCProto::OnSup(sUser &user, const vector<string> &tok)
 			tigr = true;
 		else if (tok[pos] == "ADPING") // note: hublist pinger, adc-ext 3.4
 			ping = true;
+		else if ((tok[pos] == "ADUCM0") || (tok[pos] == "ADUCMD")) // note: user commands, adc-ext, right click menu
+			user.mUserCmd = true;
 	}
 
 	if (!base) {
@@ -1353,7 +1439,20 @@ void cADCProto::Translate(sUser &user, const string &msg)
 		return;
 	}
 
-	// note: $Supports, $Hello, $LogedIn, $Lock, $NickRule, $Search, $SR, $ConnectToMe, $UserCommand and other nmdc only commands are dropped
+	if (msg.compare(0, 13, "$UserCommand ") == 0) { // right click menu
+		if (user.mUserCmd) {
+			const string cmd(UserCommand(msg.substr(13)));
+
+			if (cmd.size())
+				Send(conn, cmd);
+		} else if (conn->Log(3)) {
+			conn->LogStream() << "ADC client does not support user commands" << endl;
+		}
+
+		return;
+	}
+
+	// note: $Supports, $Hello, $LogedIn, $Lock, $NickRule, $Search, $SR, $ConnectToMe and other nmdc only commands are dropped
 }
 
 void cADCProto::TranslateMyINFO(sUser &user, const string &msg)

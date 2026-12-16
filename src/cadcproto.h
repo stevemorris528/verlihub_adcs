@@ -97,6 +97,9 @@ class cADCProto : public cProtocol
 		static string NmdcEscape(const string &str);
 		static string NmdcUnescape(const string &str);
 
+		// right click command: part of $UserCommand after its name to adc ICMD, empty when it can not be translated
+		static string UserCommand(const string &data);
+
 	private:
 		enum tState {
 			eST_PROTOCOL, // waiting for HSUP
@@ -117,6 +120,7 @@ class cADCProto : public cProtocol
 			string mLastMsg; // note: last hub message, used as reason when hub closes connection
 			bool mFailed = false; // note: fatal status was sent
 			bool mNoTigr = false; // note: client did not announce tigr, it can read hub info but not log in
+			bool mUserCmd = false; // note: client announced user commands, only then it gets them
 		};
 
 		int OnSup(sUser &user, const vector<string> &tok);
