@@ -81,7 +81,6 @@ namespace nVerliHub {
 
 	namespace nSocket {
 		cServerDC* cServerDC::sCurrentServer = NULL;
-		bool cServerDC::mCrashReport = true;
 
 cServerDC::cServerDC(string CfgBase, const string &ExecPath):
 	cAsyncSocketServer(CfgBase), // create parent class
@@ -4550,8 +4549,7 @@ char* cServerDC::GetConfig(const char *conf, const char *var, const char *def)
 
 /*
 	this functions collects stack backtrace of the caller functions and demangles it
-	then it tries to send backtrace to crash server via http
-	and writes backtrace to standard error output
+	and writes backtrace to standard error output, it is never sent anywhere
 */
 
 void cServerDC::DoStackTrace()
@@ -4658,36 +4656,6 @@ void cServerDC::DoStackTrace()
 #endif
 
 	vhErr(0) << "Stack backtrace:" << endl << endl << bt.str() << endl;
-
-	if (!mCrashReport) { // note: intentional crash, dont flood crash server with useless reports
-		vhErr(0) << "Not sending stack backtrace of intentional crash to crash server" << endl;
-		return;
-	}
-
-	if (!mC.send_crash_report)
-		return;
-
-	cHTTPConn http(CRASH_SERV_ADDR, CRASH_SERV_PORT, NULL, CRASH_SERV_TLS); // try to send via https, note: closed by destructor
-
-	if (!http.mGood) {
-		vhErr(0) << "Failed connecting to crash server, please send above stack backtrace here: https://github.com/verlihub/verlihub/issues" << endl;
-		return;
-	}
-
-	ostringstream head;
-	head << "Hub-Info-Host: " << EraseNewLines(mC.hub_host) << "\r\n"; // remove new lines, they will break our request
-	head << "Hub-Info-Address: " << mAddr << ':' << mPort << "\r\n";
-	head << "Hub-Info-Uptime: " << (mTime.Sec() - mStartTime.Sec()) << "\r\n"; // uptime in seconds
-	head << "Hub-Info-Users: " << mUserCountTot << "\r\n";
-
-	ostringstream data;
-	data << "backtrace=" << StrToHex(bt.str());
-
-	if (http.Request("POST", "/vhcs.php", head.str(), data.str()) && http.mGood) {
-		vhErr(0) << "Successfully sent stack backtrace to crash server" << endl;
-	} else {
-		vhErr(0) << "Failed sending to crash server, please post above stack backtrace here: https://github.com/verlihub/verlihub/issues" << endl;
-	}
 }
 
 /*

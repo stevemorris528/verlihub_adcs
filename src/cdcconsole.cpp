@@ -591,7 +591,6 @@ int cDCConsole::CmdQuit(istringstream &cmd_line, cConnDC *conn, int code)
 	if (code >= 0) {
 		mOwner->stop(code, delay);
 	} else {
-		cServerDC::mCrashReport = false; // note: backtrace still goes to log
 		DoCrashTest();
 	}
 
@@ -799,7 +798,6 @@ int cDCConsole::CmdRInfo(istringstream &cmd_line, cConnDC *conn)
 	os << "\t" << _("Website") << ": https://github.com/verlihub\r\n";
 	os << "\t" << "Git" << ": https://github.com/verlihub/verlihub\r\n";
 	os << "\t" << _("Wiki") << ": https://github.com/verlihub/verlihub/wiki\r\n";
-	os << "\t" << _("Crash") << ": https://crash.verlihub.net\r\n";
 	os << "\t" << _("Translate") << ": https://explore.transifex.com/feardc/verlihub\r\n";
 	os << "\t" << "Ledokol" << ": https://ledo.feardc.net\r\n";
 	os << "\t" << "MMDB" << ": https://ledo.feardc.net/mmdb\r\n";

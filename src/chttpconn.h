@@ -62,7 +62,7 @@ namespace nVerliHub {
 		typedef std::function<void(unsigned long id, int code, const string &body, const string &head, const string &err)> tHTTPDone;
 
 		/*
-			small blocking tcp client, http request and reply are used by update check, crash report, maxmind download and scripts
+			small blocking tcp client, http request and reply are used by update check, maxmind download and scripts
 			note: hublist registration also uses it, but only as plain tcp connection with nmdc protocol, no http there
 			note: it is not part of main loop, every call blocks until data is sent or received or timeout expires, so it runs on other threads
 			note: partial http client, only get and post over plain tcp or tls; server certificate is verified only when verify is asked, else tls only encrypts data

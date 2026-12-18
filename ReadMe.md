@@ -32,7 +32,6 @@ External TLS proxy is still supported, it sends real address of user with `$MyIP
 
   * Website: https://github.com/verlihub
   * Wiki: https://github.com/verlihub/verlihub/wiki
-  * Crash: https://crash.verlihub.net
   * Translate: https://explore.transifex.com/feardc/verlihub
   * Ledokol: https://ledo.feardc.net
   * MMDB: https://ledo.feardc.net/mmdb
